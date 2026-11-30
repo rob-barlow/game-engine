@@ -160,9 +160,9 @@ const gpuInstancingVertexShaderSource = `#version 300 es
     layout( location = 4 ) in vec3 aNormal;
     layout( location = 5 ) in mat4 worldMatrix;
     
-    uniform mat4 viewMatrix;
-    uniform mat4 projectionMatrix;
-    uniform vec3 lightPosition;
+    uniform mat4 uViewMatrix;
+    uniform mat4 uProjectionMatrix;
+    uniform vec3 uLightPosition;
 
     out lowp vec4 vColour;
     out highp vec3 vTextureCoord;
@@ -170,10 +170,10 @@ const gpuInstancingVertexShaderSource = `#version 300 es
     out highp vec3 vLightDirection;
 
     void main() {
-        gl_Position = projectionMatrix * viewMatrix * worldMatrix * aVertexPosition;
+        gl_Position = uProjectionMatrix * uViewMatrix * worldMatrix * aVertexPosition;
         vColour = aVertexColour;
         
-        vLightDirection = lightPosition - vec3(worldMatrix * aVertexPosition);
+        vLightDirection = uLightPosition - vec3(worldMatrix * aVertexPosition);
         vNormal = aNormal;
         vTextureCoord = vec3(aTextureCoord, aTextureIndex);
     }
@@ -201,11 +201,15 @@ const fragmentShaderSource = `#version 300 es
         float normalDot = dot(normalize(vLightDirection), vNormal) * lightStrength;
         normalDot = normalDot / ((lightDistance + 1.0) * (lightDistance + 1.0));
 
-        float actualStrength = normalDot > 0.0 ? mix(ambientStrength, 1.0, normalDot) : ambientStrength;
+        if (normalDot < 0.01){
+            return colour * ambientStrength;
+        }
 
-        vec4 ambient = vec4(actualStrength * lightColour, 1.0);
+        float actualStrength = mix(ambientStrength, 1.0, normalDot);
 
-        return  colour * ambient;
+        vec4 lightReceived = vec4(actualStrength * lightColour, 1.0);
+
+        return  colour * lightReceived;
     }
 
     void main() {
