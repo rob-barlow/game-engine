@@ -49,10 +49,10 @@ class GpuInstancingProgram {
         this.textureIndexAttributeLocation = this.gl.getAttribLocation(this.program, 'aTextureIndex');
         this.normalAttributeLocation = this.gl.getAttribLocation(this.program, 'aNormal');
 
-        this.viewMatrixUniformLocation = this.gl.getUniformLocation(this.program, "viewMatrix");
-        this.projectionMatrixUniformLocation = this.gl.getUniformLocation(this.program, "projectionMatrix");
-        this.lightColourUniformLocation = this.gl.getUniformLocation(this.program, "lightColour");
-        this.lightPositionUniformLocation = this.gl.getUniformLocation(this.program, "lightPosition");
+        this.viewMatrixUniformLocation = this.gl.getUniformLocation(this.program, "uViewMatrix");
+        this.projectionMatrixUniformLocation = this.gl.getUniformLocation(this.program, "uProjectionMatrix");
+        this.lightColourUniformLocation = this.gl.getUniformLocation(this.program, "uLightColour");
+        this.lightPositionUniformLocation = this.gl.getUniformLocation(this.program, "uLightPosition");
 
         this.setUniformMatrix(this.projectionMatrixUniformLocation, Transform.getProjectionMatrix(this.size))
         this.gl.uniform3f(this.lightColourUniformLocation, 1.0, 1.0, 1.0)
@@ -188,7 +188,7 @@ const fragmentShaderSource = `#version 300 es
     in highp vec3 vNormal;
     in highp vec3 vLightDirection;
 
-    uniform vec3 lightColour;
+    uniform vec3 uLightColour;
     uniform highp sampler2DArray uTexture;
     
     out vec4 fragColor;
@@ -207,7 +207,7 @@ const fragmentShaderSource = `#version 300 es
 
         float actualStrength = mix(ambientStrength, 1.0, normalDot);
 
-        vec4 lightReceived = vec4(actualStrength * lightColour, 1.0);
+        vec4 lightReceived = vec4(actualStrength * uLightColour, 1.0);
 
         return  colour * lightReceived;
     }
