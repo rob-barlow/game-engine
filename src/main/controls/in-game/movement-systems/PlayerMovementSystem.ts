@@ -167,7 +167,5 @@ export default class PlayerMovementSystem implements MovementSystem {
                 [xLocalVector.z, yNewVector.z, zNewVector.z]
             ]
         }
-
-        // target.transform.orientation
     }
 }
