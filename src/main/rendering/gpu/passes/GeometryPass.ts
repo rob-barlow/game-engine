@@ -84,24 +84,17 @@ export default class GeometryPass implements Pass {
             if (lights){
                 this.gl.useProgram(this.gpuInstancingProgram.program)
                 
-                let lightPositions: Float32List = [];
+                const lightPositions: Float32Array = new Float32Array(100 * 4).fill(0); // 100 lights, each with x, y, z, w
                 
-                lights.forEach(light => {
-                    lightPositions.push(light.transform.position.x);
-                    lightPositions.push(light.transform.position.y);
-                    lightPositions.push(light.transform.position.z);
+                lights.forEach((light, index) => {
+                    lightPositions[index * 4] = light.transform.position.x;
+                    lightPositions[(index * 4) + 1] = light.transform.position.y;
+                    lightPositions[(index * 4) + 2] = light.transform.position.z;
+                    lightPositions[(index * 4) + 3] = 1
                 })
                 
                 this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.gpuInstancingProgram.lightUniformBuffer)
-                
-                const testLightData = [
-                    lights[0].transform.position.x,
-                    lights[0].transform.position.y,
-                    lights[0].transform.position.z,
-                    1
-                ]
-
-                this.gl.bufferData(this.gl.ARRAY_BUFFER, new Float32Array(testLightData), this.gl.STATIC_DRAW)
+                this.gl.bufferData(this.gl.ARRAY_BUFFER, lightPositions, this.gl.STATIC_DRAW)
             }
 
             for (const batch of batches.values()) {

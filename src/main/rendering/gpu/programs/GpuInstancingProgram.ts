@@ -65,7 +65,8 @@ class GpuInstancingProgram {
         // create buffer for the uniform block
         this.lightUniformBuffer = this.gl.createBuffer()
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.lightUniformBuffer)
-        this.gl.bufferData(this.gl.ARRAY_BUFFER, 16, this.gl.STATIC_DRAW)
+        const vec4Size = 4 * 4; // 4 floats, 4 bytes each
+        this.gl.bufferData(this.gl.ARRAY_BUFFER, vec4Size * 100, this.gl.STATIC_DRAW)
 
         // now connect the buffer to binding point 0
         this.gl.bindBufferBase(this.gl.UNIFORM_BUFFER, blockLocation, this.lightUniformBuffer)
@@ -205,7 +206,7 @@ const fragmentShaderSource = `#version 300 es
     in highp vec4 vWorldPosition;
 
     layout(std140) uniform LightDataBlock {
-        vec4 vLightPosition[1];
+        vec4 vLightPosition[100];
     };
 
     uniform vec3 uLightColour;
@@ -216,14 +217,22 @@ const fragmentShaderSource = `#version 300 es
     vec4 addLighting(in vec4 colour) {
         float ambientStrength = 0.1;
 
-        float lightStrength = 20.0;
+        float lightStrength = 1.0;
 
-        vec3 lightDirection = vec3(vLightPosition[0] - vWorldPosition);
-        float lightDistance = length(lightDirection);
+        float normalDot = 0.0;
+        
+        for (int i = 0; i < 100; i++){
+            if (vLightPosition[i].w == 0.0){
+                continue;
+            }
 
-        float normalDot = dot(normalize(lightDirection), vNormal) * lightStrength;
-
-        normalDot = normalDot / ((lightDistance + 1.0) * (lightDistance + 1.0));
+            vec3 lightDirection = vec3(vLightPosition[i] - vWorldPosition);
+            float lightDistance = length(lightDirection);
+    
+            float currentNormalDot = dot(normalize(lightDirection), vNormal) * lightStrength;
+    
+            normalDot += currentNormalDot / ((lightDistance + 1.0) * (lightDistance + 1.0));
+        }
 
         if (normalDot < 0.01){
             return colour * ambientStrength;
