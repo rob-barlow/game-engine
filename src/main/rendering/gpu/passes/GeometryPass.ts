@@ -68,11 +68,7 @@ export default class GeometryPass implements Pass {
                 if (gameObj instanceof Rabbit) key = "rabbit"
                 if (gameObj instanceof Letter) key = "letter"
                 if (gameObj instanceof TextObject) key = "text"
-                if (gameObj instanceof LightCube) {
-                    key = "light"
-                    this.gl.useProgram(this.gpuInstancingProgram.program)
-                    this.gl.uniform3f(this.gpuInstancingProgram.lightPositionUniformLocation, gameObj.transform.position.x, gameObj.transform.position.y, gameObj.transform.position.z)
-                }
+                if (gameObj instanceof LightCube) key = "light"
     
                 let batch = batches.get(key);
     
@@ -83,7 +79,31 @@ export default class GeometryPass implements Pass {
     
                 batch.push(gameObj); 
             }
-    
+
+            const lights = batches.get("light");
+            if (lights){
+                this.gl.useProgram(this.gpuInstancingProgram.program)
+                
+                let lightPositions: Float32List = [];
+                
+                lights.forEach(light => {
+                    lightPositions.push(light.transform.position.x);
+                    lightPositions.push(light.transform.position.y);
+                    lightPositions.push(light.transform.position.z);
+                })
+                
+                this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.gpuInstancingProgram.lightUniformBuffer)
+                
+                const testLightData = [
+                    lights[0].transform.position.x,
+                    lights[0].transform.position.y,
+                    lights[0].transform.position.z,
+                    1
+                ]
+
+                this.gl.bufferData(this.gl.ARRAY_BUFFER, new Float32Array(testLightData), this.gl.STATIC_DRAW)
+            }
+
             for (const batch of batches.values()) {
                 if (batch[0] instanceof LightCube){
                     this.renderLightSource(batch, viewMatrix);
@@ -219,6 +239,7 @@ export default class GeometryPass implements Pass {
 
     renderLightSource(batch: GameObject[], viewMatrix: Matrix4){
         this.gl.useProgram(this.lightSourceProgram.program);
+
         this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.lightSourceProgram.positionBuffer);
         this.gl.vertexAttribPointer(this.lightSourceProgram.positionAttributeLocation, 3, this.gl.FLOAT, false, 0, 0);
 

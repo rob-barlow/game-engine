@@ -8,6 +8,8 @@ class GpuInstancingProgram {
     textureCoordBuffer: WebGLBuffer
     textureIndexBuffer: WebGLBuffer
     normalBuffer: WebGLBuffer
+    
+    lightUniformBuffer: WebGLBuffer
 
     projectionMatrix: Matrix4
 
@@ -21,7 +23,8 @@ class GpuInstancingProgram {
     viewMatrixUniformLocation: WebGLUniformLocation;
     projectionMatrixUniformLocation: WebGLUniformLocation;
     lightColourUniformLocation: WebGLUniformLocation;
-    lightPositionUniformLocation: WebGLUniformLocation;
+
+    // lightPositionUniformLocation: WebGLUniformLocation;
 
     matrixData: Float32Array
     matrices: Float32Array[]
@@ -52,11 +55,24 @@ class GpuInstancingProgram {
         this.viewMatrixUniformLocation = this.gl.getUniformLocation(this.program, "uViewMatrix");
         this.projectionMatrixUniformLocation = this.gl.getUniformLocation(this.program, "uProjectionMatrix");
         this.lightColourUniformLocation = this.gl.getUniformLocation(this.program, "uLightColour");
-        this.lightPositionUniformLocation = this.gl.getUniformLocation(this.program, "uLightPosition");
+
+        const blockLocation = this.gl.getUniformBlockIndex(this.program, "LightDataBlock")
+        const uniformBlockBinding = 0
+
+        // associate the uniform block with binding point 0
+        this.gl.uniformBlockBinding(this.program, blockLocation, uniformBlockBinding)
+
+        // create buffer for the uniform block
+        this.lightUniformBuffer = this.gl.createBuffer()
+        this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.lightUniformBuffer)
+        this.gl.bufferData(this.gl.ARRAY_BUFFER, 16, this.gl.STATIC_DRAW)
+
+        // now connect the buffer to binding point 0
+        this.gl.bindBufferBase(this.gl.UNIFORM_BUFFER, blockLocation, this.lightUniformBuffer)
+        // this.gl.bindBufferRange(gl.UNIFORM_BUFFER, uniformBlockBinding, this.lightUniformBuffer, 0, 16);
 
         this.setUniformMatrix(this.projectionMatrixUniformLocation, Transform.getProjectionMatrix(this.size))
         this.gl.uniform3f(this.lightColourUniformLocation, 1.0, 1.0, 1.0)
-        this.gl.uniform3f(this.lightPositionUniformLocation, 0.0, 0.0, 0.0)
         
         // position buffer
         this.positionBuffer = this.gl.createBuffer();
@@ -162,18 +178,18 @@ const gpuInstancingVertexShaderSource = `#version 300 es
     
     uniform mat4 uViewMatrix;
     uniform mat4 uProjectionMatrix;
-    uniform vec3 uLightPosition;
+    uniform vec3 uLightPosition[100];
 
     out lowp vec4 vColour;
     out highp vec3 vTextureCoord;
     out highp vec3 vNormal;
-    out highp vec3 vLightDirection;
+    out highp vec4 vWorldPosition;
 
     void main() {
         gl_Position = uProjectionMatrix * uViewMatrix * worldMatrix * aVertexPosition;
         vColour = aVertexColour;
-        
-        vLightDirection = uLightPosition - vec3(worldMatrix * aVertexPosition);
+
+        vWorldPosition = worldMatrix * aVertexPosition;
         vNormal = aNormal;
         vTextureCoord = vec3(aTextureCoord, aTextureIndex);
     }
@@ -186,7 +202,11 @@ const fragmentShaderSource = `#version 300 es
     in lowp vec4 vColour;
     in highp vec3 vTextureCoord;
     in highp vec3 vNormal;
-    in highp vec3 vLightDirection;
+    in highp vec4 vWorldPosition;
+
+    layout(std140) uniform LightDataBlock {
+        vec4 vLightPosition[1];
+    };
 
     uniform vec3 uLightColour;
     uniform highp sampler2DArray uTexture;
@@ -196,9 +216,13 @@ const fragmentShaderSource = `#version 300 es
     vec4 addLighting(in vec4 colour) {
         float ambientStrength = 0.1;
 
-        float lightStrength = 1.0;
-        float lightDistance = length(vLightDirection);
-        float normalDot = dot(normalize(vLightDirection), vNormal) * lightStrength;
+        float lightStrength = 20.0;
+
+        vec3 lightDirection = vec3(vLightPosition[0] - vWorldPosition);
+        float lightDistance = length(lightDirection);
+
+        float normalDot = dot(normalize(lightDirection), vNormal) * lightStrength;
+
         normalDot = normalDot / ((lightDistance + 1.0) * (lightDistance + 1.0));
 
         if (normalDot < 0.01){
@@ -242,4 +266,11 @@ function createProgram(gl: WebGLRenderingContext, vertexShader: WebGLShader, fra
    return program;
 }
 
-// vec4 colour = vColour * ambient;
+// vLightDirection[0] = uLightPosition[0] - vec3(worldMatrix * aVertexPosition);
+
+
+// for (int i = 0; i < vLightDirection.Length(); i++){
+//             float lightDistance = length(vLightDirection[i]);
+
+//             normalDot += dot(normalize(vLightDirection[0]), vNormal) * lightStrength;
+//         }
